@@ -186,3 +186,11 @@ MIT — see `LICENSE`. Third-party licences, including the BSD-3 notice that mus
 travel with a binary, are in `NOTICE`. What Sorta stores on disk, and how to erase
 it, is in `PRIVACY.md`; how to report a vulnerability is in `SECURITY.md`. If you
 are an agent working in this repo, read `AGENTS.md` first.
+
+---
+
+## Support
+
+**Sponsor:** [GitHub Sponsors](https://github.com/sponsors/drsamonline) · [Ko-fi](https://ko-fi.com/matneo) · [PayPal](https://paypal.me/drsohilmomin?locale.x=en_GB&country.x=IN) · [books](https://www.amazon.com/stores/author/B08ZT331LY/allbooks) · UPI `drsohilboi@ybl` — free, offline, no account
+
+Nothing is gated behind it: no accounts, no tracking.
