@@ -2,7 +2,7 @@
 
 <!-- visual:start -->
 <p align="center">
-  <img src="assets/readme/card.svg" alt="Sorta — Ultra-light, offline-first semantic document sorter. One binary, no service, no telemetry, no cloud. Drop a file on it (or point it at a folder) and it lands in a folder you can predict, with a log entry that explains why." width="100%">
+  <img src="assets/readme/card.svg" alt="Sorta — An ultra-light, offline-first semantic document sorter — one binary, no service, no telemetry, no cloud; drop a file and it lands where you can predict." width="100%">
 </p>
 <!-- visual:end -->
 
