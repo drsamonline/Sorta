@@ -1,5 +1,11 @@
 # Sorta
 
+<!-- visual:start -->
+<p align="center">
+  <img src="assets/readme/card.svg" alt="Sorta — Ultra-light, offline-first semantic document sorter. One binary, no service, no telemetry, no cloud. Drop a file on it (or point it at a folder) and it lands in a folder you can predict, with a log entry that explains why." width="100%">
+</p>
+<!-- visual:end -->
+
 ![CI](https://github.com/drsamonline/Sorta/actions/workflows/ci.yml/badge.svg)
 
 Ultra-light, offline-first semantic document sorter. One binary, no service, no
