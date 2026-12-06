@@ -38,7 +38,7 @@ pub fn is_network_path(path: &Path) -> bool {
         let mount_point = mount_point.replace("\\040", " ");
         if absolute.starts_with(&mount_point) {
             let len = mount_point.len();
-            if best.map(|(l, _)| len > l).unwrap_or(true) {
+            if best.map_or(true, |(l, _)| len > l) {
                 best = Some((len, fs_type));
             }
         }

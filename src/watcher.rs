@@ -51,6 +51,10 @@ impl Drop for WatchHandle {
         // Order matters: raise the flag first so the worker leaves its loop even
         // if it is sitting in `recv_timeout`, then join it.
         self.stop.store(true, Ordering::Relaxed);
+        // Touch the watchers so their drop side effects run and so the fields
+        // are not flagged as dead code (they exist to keep the OS watch alive).
+        let _ = self.local.take();
+        let _ = self.network.take();
         if let Some(handle) = self.worker.take() {
             let _ = handle.join();
         }
