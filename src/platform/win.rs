@@ -12,13 +12,27 @@ const DRIVE_REMOTE: u32 = 4;
 
 /// True when `path` sits on a network drive or a UNC share.
 ///
-/// A UNC path (`\\server\share\...`) is remote by definition. Otherwise the drive
-/// root (`C:\`) is handed to `GetDriveTypeW`, and `DRIVE_REMOTE` means the folder
-/// needs the slow polling cadence rather than inotify.
+/// A UNC path (`\\server\share\...`) is remote by definition. Extended-length
+/// prefixes (`\\?\C:\...` and `\\?\UNC\server\share\...`) are unwrapped before
+/// the drive-type check so that a local path with the long-path prefix is not
+/// mistaken for a network share. Otherwise the drive root (`C:\`) is handed to
+/// `GetDriveTypeW`, and `DRIVE_REMOTE` means the folder needs the slow polling
+/// cadence rather than inotify.
 pub fn is_network_path(path: &Path) -> bool {
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
 
-    let shown = path.to_string_lossy();
+    let mut shown = path.to_string_lossy().to_string();
+
+    // Unwrap the extended-length prefix so drive letters are still visible.
+    if let Some(rest) = shown.strip_prefix(r"\\?\UNC\") {
+        // \\?\UNC\server\share\... is a network share by definition.
+        let _ = rest;
+        return true;
+    }
+    if let Some(rest) = shown.strip_prefix(r"\\?\") {
+        shown = rest.to_string();
+    }
+
     if shown.starts_with(r"\\") {
         return true;
     }
@@ -80,13 +94,26 @@ pub fn pid_alive(pid: u32) -> bool {
     }
 }
 
-/// Lowers this thread's priority to `BELOW_NORMAL_PRIORITY_CLASS`.
+/// Lowers this process's priority to `BELOW_NORMAL_PRIORITY_CLASS`.
 ///
-/// The production implementation calls `SetPriorityClass`; phase 1 has no
-/// `windows-sys` dependency, so this is a no-op that reports success. Sorting is
-/// I/O-bound, and the OS scheduler already deprioritises background I/O, so the
-/// practical impact is small — but it is a real gap against the spec.
+/// Calls `SetPriorityClass` on the current process. Sorting is I/O-bound and the
+/// OS scheduler already deprioritises background I/O, but asking explicitly is
+/// the documented behaviour and keeps Sorta out of the user's way. A failure is
+/// reported as an I/O error rather than panicking; a slightly higher-priority
+/// sorter is better than a sorter that refuses to start, so callers (see
+/// `main.rs`) ignore the result.
 pub fn set_background_priority() -> std::io::Result<()> {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS,
+    };
+
+    // SAFETY: `GetCurrentProcess` returns a pseudo-handle that does not need to
+    // be closed and is valid for the lifetime of the process. `SetPriorityClass`
+    // is safe to call with it.
+    let ok = unsafe { SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS) };
+    if ok == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
     Ok(())
 }
 

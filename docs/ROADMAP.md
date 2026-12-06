@@ -41,9 +41,9 @@ Known gaps in phase 1, stated plainly:
 | No embedding index | no semantic clustering, no near-duplicate detection, no virtual folders |
 | No bundled models | Tier 1–3 exist as policy and probe; generation returns nothing |
 | No GUI | `sorta ui` paths return an explicit "not built" error |
-| Windows network-drive detection returns false | a network path runs at normal cadence (slower, never wrong) |
-| Windows priority class is a no-op | no `SetPriorityClass` call yet |
 | `notify-debouncer-full` not used | the built-in coalescer covers the same contract with no extra dependency |
+
+Implemented in this pass: Windows network-drive detection (`GetDriveTypeW`, including `\\?\`-prefixed and `\\?\UNC\` paths) and Windows priority class (`SetPriorityClass` → `BELOW_NORMAL_PRIORITY_CLASS`).
 
 ## The release now tests itself (21 Nov 2026)
 

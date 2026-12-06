@@ -50,7 +50,7 @@ tokio = { version = "1", optional = true, features = ["rt"] }
 [target.'cfg(windows)'.dependencies]
 # Drive-type detection (GetDriveTypeW) so a network share gets the slow polling
 # cadence instead of inotify. Windows-only, so it never touches the Linux build.
-windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Threading"] }
 
 [dev-dependencies]
 tempfile = "3"
