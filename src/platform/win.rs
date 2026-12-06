@@ -14,18 +14,13 @@ const DRIVE_REMOTE: u32 = 4;
 pub fn is_network_path(path: &Path) -> bool {
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
 
+    // Drop the extended-length prefix (if any) so `\\?\C:\...` is treated as
+    // a local drive and `\\?\UNC\...` becomes `UNC\...`.
     let shown = path.to_string_lossy();
-
-    // An extended-length UNC share is remote by definition.
-    if shown.starts_with(r"\\?\UNC\") {
-        return true;
-    }
-    // Drop any other extended-length prefix so `\\?\C:\...` is not mistaken
-    // for a network share.
     let shown = shown.strip_prefix(r"\\?\").unwrap_or(&shown);
 
-    // UNC paths are remote by definition.
-    if shown.starts_with(r"\\") {
+    // UNC shares (extended-length or not) are remote by definition.
+    if shown.starts_with("UNC\\") || shown.starts_with(r"\\") {
         return true;
     }
 
