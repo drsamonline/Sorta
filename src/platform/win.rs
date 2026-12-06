@@ -24,9 +24,8 @@ pub fn is_network_path(path: &Path) -> bool {
     let mut shown = path.to_string_lossy().to_string();
 
     // Unwrap the extended-length prefix so drive letters are still visible.
-    if let Some(rest) = shown.strip_prefix(r"\\?\UNC\") {
+    if shown.starts_with(r"\\?\UNC\") {
         // \\?\UNC\server\share\... is a network share by definition.
-        let _ = rest;
         return true;
     }
     if let Some(rest) = shown.strip_prefix(r"\\?\") {
