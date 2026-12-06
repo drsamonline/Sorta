@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 /// Extended-length path prefix.
 const PREFIX: &str = r"\\?\";
-/// UNC form, which takes a different prefix.
+/// UNC form of the extended-length prefix.
 const UNC_PREFIX: &str = r"\\?\UNC\";
 
 /// `DRIVE_REMOTE` as returned by `GetDriveTypeW`.
@@ -14,22 +14,22 @@ const DRIVE_REMOTE: u32 = 4;
 pub fn is_network_path(path: &Path) -> bool {
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
 
-    let mut shown = path.to_string_lossy().to_string();
+    let shown = path.to_string_lossy();
 
-    // Extended-length UNC share: \\?\UNC\server\share\... is remote by definition.
+    // An extended-length UNC share is remote by definition.
     if shown.starts_with(r"\\?\UNC\") {
         return true;
     }
-    // Unwrap other extended-length prefixes so a local path (\\?\C:\...) is
-    // not mistaken for a network share.
-    if let Some(rest) = shown.strip_prefix(r"\\?\") {
-        shown = rest.to_string();
-    }
+    // Drop any other extended-length prefix so `\\?\C:\...` is not mistaken
+    // for a network share.
+    let shown = shown.strip_prefix(r"\\?\").unwrap_or(&shown);
 
+    // UNC paths are remote by definition.
     if shown.starts_with(r"\\") {
         return true;
     }
 
+    // A drive-qualified path is checked with Windows; anything else is local.
     let mut chars = shown.chars();
     let Some(drive) = chars.next() else {
         return false;
@@ -47,8 +47,8 @@ pub fn is_network_path(path: &Path) -> bool {
 
 /// Adds the `\\?\` prefix when the path is long.
 pub fn long_path(path: &Path) -> PathBuf {
-    let shown = path.to_string_lossy().to_string();
-    if shown.len() < 260 || shown.starts_with(PREFIX) || !path.is_absolute() {
+    let shown = path.to_string_lossy();
+    if shown.chars().count() < 260 || shown.starts_with(PREFIX) || !path.is_absolute() {
         return path.to_path_buf();
     }
     if let Some(rest) = shown.strip_prefix(r"\\") {
