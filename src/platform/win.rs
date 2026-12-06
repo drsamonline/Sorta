@@ -14,15 +14,22 @@ const DRIVE_REMOTE: u32 = 4;
 pub fn is_network_path(path: &Path) -> bool {
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
 
-    let shown = path.to_string_lossy();
+    let mut shown = path.to_string_lossy().to_string();
 
-    // A UNC path is remote by definition.
+    // Extended-length UNC share: \\?\UNC\server\share\... is remote by definition.
+    if shown.starts_with(r"\\?\UNC\") {
+        return true;
+    }
+    // Unwrap other extended-length prefixes so a local path (\\?\C:\...) is
+    // not mistaken for a network share.
+    if let Some(rest) = shown.strip_prefix(r"\\?\") {
+        shown = rest.to_string();
+    }
+
     if shown.starts_with(r"\\") {
         return true;
     }
 
-    // A drive-qualified path (`C:\...`) is checked via GetDriveTypeW;
-    // anything else is treated as local.
     let mut chars = shown.chars();
     let Some(drive) = chars.next() else {
         return false;
@@ -85,5 +92,21 @@ pub fn set_background_priority() -> std::io::Result<()> {
 
 /// True when the machine looks idle.
 pub fn is_idle() -> bool {
-    true
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+
+    const IDLE_THRESHOLD_MS: u32 = 60_000;
+
+    let mut info = LASTINPUTINFO {
+        cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: `info` is a valid, initialised LASTINPUTINFO whose cbSize is set.
+    let ok = unsafe { GetLastInputInfo(&mut info) };
+    if ok == 0 {
+        return true;
+    }
+    // SAFETY: GetTickCount has no preconditions.
+    let now = unsafe { GetTickCount() };
+    now.wrapping_sub(info.dwTime) >= IDLE_THRESHOLD_MS
 }

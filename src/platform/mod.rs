@@ -72,4 +72,19 @@ mod tests {
     fn pid_zero_is_never_alive() {
         assert!(!pid_alive(0));
     }
+
+    #[test]
+    fn a_temp_dir_is_not_a_network_path() {
+        // A freshly created temp dir lives on a local filesystem on both
+        // supported platforms, so it must not be treated as a network share.
+        let dir = tempfile::tempdir().expect("tempdir");
+        assert!(!is_network_path(dir.path()));
+    }
+
+    #[test]
+    fn long_path_is_idempotent_on_linux() {
+        // On Linux long_path is a no-op; on Windows a short path is unchanged.
+        let p = std::path::Path::new("/tmp/a.pdf");
+        assert_eq!(long_path(p), p);
+    }
 }

@@ -43,7 +43,7 @@ Known gaps in phase 1, stated plainly:
 | No GUI | `sorta ui` paths return an explicit "not built" error |
 | `notify-debouncer-full` not used | the built-in coalescer covers the same contract with no extra dependency |
 
-Implemented in this pass: Windows network-drive detection (`GetDriveTypeW`, including `\\?\`-prefixed and `\\?\UNC\` paths) and Windows priority class (`SetPriorityClass` → `BELOW_NORMAL_PRIORITY_CLASS`).
+Implemented in this pass: Windows network-drive detection (`GetDriveTypeW`), Windows priority class (`SetPriorityClass` → `BELOW_NORMAL_PRIORITY_CLASS`), Windows idle detection (`GetLastInputInfo`, 60 s threshold), and a polling watcher fallback for network roots (`notify::PollWatcher`).
 
 ## The release now tests itself (21 Nov 2026)
 

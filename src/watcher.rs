@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{Config, Event, EventKind, PollWatcher, RecommendedWatcher, RecursiveMode, Watcher};
 
 /// Default quiet period before a path is handed to the pipeline.
 pub const DEFAULT_QUIET_PERIOD: Duration = Duration::from_millis(700);
@@ -30,8 +30,11 @@ pub const MIN_INOTIFY_WATCHES: u64 = 32_768;
 /// Held only to keep the OS watch registered: dropping the handle unregisters it,
 /// which disconnects the coalescing thread's channel and lets it exit.
 pub struct WatchHandle {
-    #[allow(dead_code)]
-    watcher: RecommendedWatcher,
+    // Native (inotify/kqueue/FSEvents) watcher for local roots, if any.
+    local: Option<RecommendedWatcher>,
+    // Polling watcher for network roots, if any. Polling is the only thing that
+    // works on a share, where OS events are never delivered.
+    network: Option<PollWatcher>,
     stop: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
 }
@@ -61,17 +64,49 @@ pub fn spawn(
 ) -> anyhow::Result<(WatchHandle, mpsc::Receiver<PathBuf>)> {
     let (raw_tx, raw_rx) = mpsc::channel::<notify::Result<Event>>();
 
-    let mut watcher = RecommendedWatcher::new(
-        move |res: notify::Result<Event>| {
-            let _ = raw_tx.send(res);
-        },
-        Config::default(),
-    )?;
-
+    // Network shares do not deliver OS events, so they get a polling watcher;
+    // everything else keeps the native backend for low CPU and fast reaction.
+    let mut local_roots = Vec::new();
+    let mut network_roots = Vec::new();
     for root in roots {
-        // A missing watch root is reported, not fatal: the user may not have
-        // created the folder yet.
-        watcher.watch(root, RecursiveMode::Recursive)?;
+        if crate::platform::is_network_path(root) {
+            network_roots.push(root.clone());
+        } else {
+            local_roots.push(root.clone());
+        }
+    }
+
+    let mut local_watcher = None;
+    if !local_roots.is_empty() {
+        let tx = raw_tx.clone();
+        let mut watcher = RecommendedWatcher::new(
+            move |res: notify::Result<Event>| {
+                let _ = tx.send(res);
+            },
+            Config::default(),
+        )?;
+        for root in &local_roots {
+            // A missing watch root is reported, not fatal: the user may not have
+            // created the folder yet.
+            watcher.watch(root, RecursiveMode::Recursive)?;
+        }
+        local_watcher = Some(watcher);
+    }
+
+    let mut network_watcher = None;
+    if !network_roots.is_empty() {
+        let tx = raw_tx.clone();
+        let config = Config::default().with_poll_interval(Duration::from_secs(5));
+        let mut watcher = PollWatcher::new(
+            move |res: notify::Result<Event>| {
+                let _ = tx.send(res);
+            },
+            config,
+        )?;
+        for root in &network_roots {
+            watcher.watch(root, RecursiveMode::Recursive)?;
+        }
+        network_watcher = Some(watcher);
     }
 
     let (out_tx, out_rx) = mpsc::channel::<PathBuf>();
@@ -118,7 +153,8 @@ pub fn spawn(
 
     Ok((
         WatchHandle {
-            watcher,
+            local: local_watcher,
+            network: network_watcher,
             stop,
             worker: Some(worker),
         },
